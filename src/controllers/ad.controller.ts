@@ -30,6 +30,10 @@ export const createAd = async (req: Request, res: Response) => {
 
     // Generate unique slug
     let baseSlug = slugify(title, { lower: true, strict: true });
+    if (!baseSlug || !baseSlug.trim()) {
+      const locPrefix = city ? slugify(city, { lower: true, strict: true }) : '';
+      baseSlug = locPrefix ? `${locPrefix}-property` : 'property';
+    }
     let slug = baseSlug;
     let counter = 1;
 
@@ -303,6 +307,11 @@ export const updateAd = async (req: Request, res: Response) => {
     // If title changed, update slug
     if (title && title !== existingAd.title) {
       let baseSlug = slugify(title, { lower: true, strict: true });
+      if (!baseSlug || !baseSlug.trim()) {
+        const targetCity = city || existingAd.city;
+        const locPrefix = targetCity ? slugify(targetCity, { lower: true, strict: true }) : '';
+        baseSlug = locPrefix ? `${locPrefix}-property` : 'property';
+      }
       let slug = baseSlug;
       let counter = 1;
 
@@ -430,8 +439,22 @@ export const deleteAd = async (req: Request, res: Response) => {
 
 export const getAdsSitemap = async (req: Request, res: Response) => {
   try {
+    // Self-heal any ads with missing/empty slugs
+    const emptySlugAds = await prisma.ad.findMany({
+      where: { slug: '' },
+      select: { id: true, city: true, district: true }
+    });
+    for (const item of emptySlugAds) {
+      const locPrefix = item.city ? slugify(item.city, { lower: true, strict: true }) : (item.district ? slugify(item.district, { lower: true, strict: true }) : 'property');
+      const newSlug = `${locPrefix || 'property'}-${item.id.slice(0, 8)}`;
+      await prisma.ad.update({ where: { id: item.id }, data: { slug: newSlug } });
+    }
+
     const ads = await prisma.ad.findMany({
-      where: { status: 'ACTIVE' },
+      where: {
+        status: 'ACTIVE',
+        slug: { not: '' },
+      },
       select: {
         slug: true,
         updatedAt: true,
