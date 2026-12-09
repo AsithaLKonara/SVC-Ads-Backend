@@ -12,6 +12,7 @@ import auditLogRoutes from './routes/auditLog.routes';
 import messageRoutes from './routes/message.routes';
 import uploadRoutes from './routes/upload.routes';
 import mediaRoutes from './routes/media.routes';
+import { checkDatabaseHealth } from './utils/db';
 
 const app = express();
 
@@ -22,9 +23,13 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
-// Basic health check
-app.get('/health', (req: express.Request, res: express.Response) => {
-  res.status(200).json({ status: 'OK' });
+// Health check verifies live PostgreSQL query execution
+app.get('/health', async (req: express.Request, res: express.Response) => {
+  const dbHealthy = await checkDatabaseHealth();
+  if (!dbHealthy) {
+    return res.status(503).json({ status: 'DEGRADED', db: 'disconnected' });
+  }
+  res.status(200).json({ status: 'OK', db: 'connected' });
 });
 
 app.use('/api/auth', authRoutes);
