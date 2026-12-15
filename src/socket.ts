@@ -11,8 +11,16 @@ export const initSocket = (server: HTTPServer) => {
     }
   });
 
+  io.engine.on('connection_error', (err) => {
+    console.error('[Socket.IO] Engine connection error:', err.message);
+  });
+
   io.on('connection', (socket) => {
     console.log('New WebSocket client connected:', socket.id);
+
+    socket.on('error', (err) => {
+      console.error('[Socket.IO] Socket error:', socket.id, err);
+    });
 
     socket.on('disconnect', () => {
       console.log('WebSocket client disconnected:', socket.id);
